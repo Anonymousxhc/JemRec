@@ -268,6 +268,26 @@ private fun DebuggingChoiceCard(state: UiState, vm: MainViewModel) {
                     modifier = modifier,
                 ) { ButtonLabel(if (i == 0) "Keep it" else "Hide it") }
             }
+            HorizontalDivider()
+            // The other connection: on a rooted phone, su starts the recorder
+            // and none of the debugging above is needed. Asked here, where the
+            // choice is made, not only in Settings, where it hid after setup.
+            Text(
+                "Rooted phone?",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "With root granted, JemRec starts its recorder through su - " +
+                    "no debugging, pairing or Wi-Fi, and nothing stays on. " +
+                    "su asks for permission when you tap it; grant JemRec and " +
+                    "setup continues without the debugging steps.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(
+                onClick = { haptics.tap(); vm.setRootMode(true) },
+                enabled = !state.busy,
+            ) { ButtonLabel("Use root instead") }
         }
     }
 }
