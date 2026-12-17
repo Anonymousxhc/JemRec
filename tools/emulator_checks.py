@@ -11047,6 +11047,9 @@ FILE_TAGS = [
     *[(_A + f"recordings/{f}.kt", ("save", "answer")) for f in ("DaemonFile", "SavePlan", "RecordingSaver")],
     (_A + "recordings/*", ("save",)),
     (_A + "setup/*", ("debugging", "screens")),
+    # The root runner: AdbTransport and Setup take it instead of Wireless
+    # debugging, Revive starts the recorder through it, JemRecApp probes it.
+    (_A + "root/*", ("revive", "debugging", "screens")),
     (_A + "system/UsbDefault.kt", ("debugging", "ask")),
     (_A + "system/ShellGrant.kt", ("debugging",)),
     (_A + "system/BatteryHealth.kt", ("revive",)),
