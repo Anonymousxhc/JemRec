@@ -2,6 +2,7 @@ package com.jemcik.jemrec.recorder
 
 import android.util.Log
 import com.jemcik.jemrec.adb.AdbTransport
+import com.jemcik.jemrec.root.RootMode
 import com.jemcik.jemrec.system.AdbdState
 import com.jemcik.jemrec.system.GlobalSettings
 import kotlinx.coroutines.NonCancellable
@@ -137,6 +138,22 @@ object Revive {
         if (!w.setUp()) {
             Log.i(TAG, "daemon: setup has not finished, nothing to revive")
             return false
+        }
+
+        // Root mode has no adb session to find, nothing to switch on and no
+        // Wi-Fi gate: su is the connection wherever the phone is. The same
+        // ending as the adb path below - start the daemon, push the mode,
+        // close what was used - without the Wireless debugging steps.
+        if (RootMode.active()) {
+            w.note("revive: root, starting the recorder")
+            val started = w.start()
+            val ok = started.isSuccess
+            w.note("revive: start ${started.fold({ "ok" }, { "failed: ${it.message}" })}")
+            if (ok) {
+                w.pushMode()
+                w.standDown()
+            }
+            return ok
         }
 
         // Nothing below can work off Wi-Fi - see NetworkRevive.onWifi - unless

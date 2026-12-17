@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -42,6 +43,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -62,6 +64,7 @@ import com.jemcik.jemrec.calls.CallLogLookup
 import com.jemcik.jemrec.capture.CaptureDaemon
 import com.jemcik.jemrec.recordings.RecordingLibrary
 import com.jemcik.jemrec.setup.SetupStep
+import com.jemcik.jemrec.ui.theme.LocalLiquidGlass
 import com.jemcik.jemrec.ui.theme.LocalLook
 import com.jemcik.jemrec.ui.theme.Look
 import kotlinx.coroutines.delay
@@ -276,6 +279,7 @@ internal fun AppScaffold(state: UiState, vm: MainViewModel) {
             // Under the cover at the ear, nothing for TalkBack either: a cheek
             // exploring the screen would read out and reach the rows.
             modifier = if (state.earCovered) Modifier.clearAndSetSemantics { } else Modifier,
+            containerColor = if (LocalLiquidGlass.current) Color.Transparent else MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbars) },
             topBar = {
                 // No bar during setup. There is nothing to configure yet and no

@@ -513,6 +513,30 @@ fun SettingsScreen(
 
         // Debugging, and what JemRec does with it: Android's reminder that it is
         // on, and what else goes off when JemRec does (issue #37).
+        // RootMode: the recorder started by su instead of Wireless
+        // debugging - no debugging, pairing or Wi-Fi needed. su is asked
+        // when the switch is turned on, and the summary says what it said.
+        SettingsGroup("Root") {
+            row {
+                SwitchRow(
+                    title = "Use root instead of debugging",
+                    summary = when {
+                        !state.rootMode -> "Off: the recorder connects over Wireless debugging"
+                        state.rootActive -> "On: su starts the recorder - no debugging or pairing"
+                        else -> "On, but su did not answer - grant root to JemRec or turn it off"
+                    },
+                    summaryColor = if (state.rootMode && !state.rootActive) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    icon = SettingsIcons.Power,
+                    checked = state.rootMode,
+                    onCheckedChange = vm::setRootMode,
+                )
+            }
+        }
+
         SettingsGroup("Debugging") {
             row {
                 SettingsRow(

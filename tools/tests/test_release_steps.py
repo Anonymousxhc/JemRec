@@ -1,5 +1,5 @@
 """The workflow steps that decide on a release, run as GitHub runs them:
-release.yml's decide and publish steps and build.yml's version step, each
+release.yml's decide, checked and publish steps and build.yml's version step, each
 taken from its workflow file and run with the shell GitHub gives it - `bash
 --noprofile --norc -eo pipefail` for a step that names `shell: bash`, `bash -e`
 for one that names none (docs.github.com, workflow syntax,
@@ -21,8 +21,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 # The stand-in gh. GH_STATE holds a line "<tag> <kind>" for each release:
-# apk (published, with its APK), noapk (published, without it) or draft; or
-# "* unreached" for GitHub not reached. Every call is logged to GH_LOG.
+# apk (published, with its APK), noapk (published, without it) or draft;
+# "runs <kind>" is what gh api says of build.yml's push run on the commit
+# the checked step asks about, as its --jq would print it: success or
+# failure (completed success, completed failure), running (in_progress
+# null); or "* unreached" for GitHub not reached. Every call is logged to GH_LOG.
 GH = r"""#!/bin/sh
 echo "gh $*" >>"$GH_LOG"
 if grep -qx '\* unreached' "$GH_STATE"; then
@@ -32,11 +35,21 @@ fi
 kind_of() { awk -v t="$1" '$1 == t { print $2 }' "$GH_STATE"; }
 case "$1" in
   api)
-    tag=${2##*/}
-    case $(kind_of "$tag") in
-      apk) echo "jemrec-${tag#v}.apk" ;;
-      noapk) [ "$3" = --silent ] || echo SHA256SUMS ;;
-      *) echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+    case "$2" in
+      */actions/workflows/build.yml/runs?*)
+        case $(kind_of runs) in
+          success) echo "completed success" ;;
+          failure) echo "completed failure" ;;
+          running) echo "in_progress null" ;;
+          *) echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+        esac ;;
+      *)
+        tag=${2##*/}
+        case $(kind_of "$tag") in
+          apk) echo "jemrec-${tag#v}.apk" ;;
+          noapk) [ "$3" = --silent ] || echo SHA256SUMS ;;
+          *) echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+        esac ;;
     esac ;;
   release)
     if [ "$2" = view ]; then
@@ -85,9 +98,10 @@ class Shells(unittest.TestCase):
 
 
 class Steps(unittest.TestCase):
-    def run_step(self, workflow, marker, releases, env=None, version="1.16.1"):
+    def run_step(self, workflow, marker, releases, env=None, version="1.16.1", files=None):
         """The step's exit status, what it wrote to GITHUB_OUTPUT, what it
-        printed, and the gh calls it made."""
+        printed, and the gh calls it made. [files] maps paths in the
+        checkout to the contents they start with."""
         with tempfile.TemporaryDirectory() as t:
             tmp = Path(t)
             bin_ = tmp / "bin"
@@ -99,6 +113,9 @@ class Steps(unittest.TestCase):
             (work / "tools/released.sh").write_text((REPO / "tools/released.sh").read_text())
             (work / "tools/released.sh").chmod(0o755)
             (work / "gradle.properties").write_text(f"jemrecVersionName={version}\n" if version else "org=1\n")
+            for name, content in (files or {}).items():
+                (work / name).parent.mkdir(parents=True, exist_ok=True)
+                (work / name).write_text(content)
 
             def git(*args):
                 return subprocess.run(["git", "-c", "user.email=a@b", "-c", "user.name=a", *args], cwd=work,
@@ -227,6 +244,51 @@ class Publish(Steps):
         self.assertIn("::error::Could not tell", said)
         self.assertNotIn("release create", gh)
         self.assertNotIn("release upload", gh)
+
+
+class Checked(Steps):
+    """release.yml's checked: the release goes on only when build.yml passed."""
+
+    def checked(self, runs):
+        return self.run_step("release.yml", "name: Wait for build.yml on this commit", runs)
+
+    def test_a_passed_build_goes_on(self):
+        code, _, said, gh = self.checked({"runs": "success"})
+        self.assertEqual(code, 0)
+        self.assertIn("build.yml passed on", said)
+        self.assertIn("actions/workflows/build.yml/runs?head_sha=", gh)
+
+    def test_a_failed_build_stops_the_release(self):
+        code, _, said, _ = self.checked({"runs": "failure"})
+        self.assertEqual(code, 1)
+        self.assertIn("::error::build.yml on", said)
+        self.assertIn("ended completed failure: not released", said)
+
+    def test_github_not_reached_stops_the_run(self):
+        code, _, said, _ = self.checked({"*": "unreached"})
+        self.assertEqual(code, 1)
+        self.assertIn("::error::Could not tell how build.yml is doing", said)
+        self.assertIn("no such host", said)
+
+
+class Unsigned(Steps):
+    """release.yml's Refuse to publish an APK that is not signed."""
+
+    def unsigned(self, files=None):
+        return self.run_step("release.yml", "name: Refuse to publish an APK that is not signed", {}, files=files)
+
+    def test_no_apk_directory_stops_the_release(self):
+        code, _, said, _ = self.unsigned()
+        self.assertEqual(code, 1)
+        self.assertIn("::error::app/build/outputs/apk/release/app-release.apk is missing", said)
+        self.assertIn("app/build/outputs/apk/release was not created", said)
+
+    def test_an_unsigned_apk_is_listed_and_stops_the_release(self):
+        code, _, said, _ = self.unsigned({"app/build/outputs/apk/release/app-release-unsigned.apk": "x"})
+        self.assertEqual(code, 1)
+        self.assertIn("::error::app/build/outputs/apk/release/app-release.apk is missing", said)
+        self.assertIn("app-release-unsigned.apk", said)
+        self.assertNotIn("was not created", said)
 
 
 class Version(Steps):

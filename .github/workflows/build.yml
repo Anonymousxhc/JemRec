@@ -256,8 +256,19 @@ jobs:
             again=$(shasum -a 256 "$APK" | cut -c1-64)
             echo "R8 again ($run${threads[*]:+, one thread}): $again"
             if [ "$again" != "$first" ]; then
-              diff <(unzip -v "$RUNNER_TEMP/first.apk" | awk '{print $7, $8}') \
-                   <(unzip -v "$APK" | awk '{print $7, $8}') || true
+              # diff's 1 (the entries differ) is what this branch is here to
+              # show; 2 or more, it could not compare them, stops the step
+              # before the files are kept below. The listings are written out
+              # first, so an unzip that fails stops the step with its own
+              # error rather than being compared as an empty listing.
+              unzip -v "$RUNNER_TEMP/first.apk" | awk '{print $7, $8}' > "$RUNNER_TEMP/first-entries.txt"
+              unzip -v "$APK" | awk '{print $7, $8}' > "$RUNNER_TEMP/again-entries.txt"
+              said=0
+              diff "$RUNNER_TEMP/first-entries.txt" "$RUNNER_TEMP/again-entries.txt" || said=$?
+              if [ "$said" -gt 1 ]; then
+                echo "::error::Could not compare the APKs' entries: diff exited $said."
+                exit "$said"
+              fi
               mkdir -p "$RUNNER_TEMP/r8-again"
               mv "$RUNNER_TEMP/first.apk" "$RUNNER_TEMP/first-mapping.txt" "$RUNNER_TEMP/r8-again/"
               cp "$APK" "$RUNNER_TEMP/r8-again/run$run.apk"

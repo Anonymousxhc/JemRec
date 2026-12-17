@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.jemcik.jemrec.recorder.NetworkRevive
 import com.jemcik.jemrec.recorder.PortChange
+import com.jemcik.jemrec.root.RootMode
 import com.jemcik.jemrec.system.GlobalSettings
 import com.jemcik.jemrec.system.LoopbackSocket
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
@@ -210,9 +211,12 @@ object AdbTransport {
     /** [shown], while it is up. */
     private fun live(): AdbConnection? = shown?.takeIf { it.isConnected && it.isConnectionEstablished }
 
-    /** A session up that has shown itself as the phone's shell. */
+    /** A session up that has shown itself as the phone's shell, or root mode's su. */
     val isConnected: Boolean
-        get() = try {
+        get() = if (RootMode.active()) {
+            lastKnownConnected = true
+            true
+        } else try {
             (live() != null).also { lastKnownConnected = it }
         } catch (t: Throwable) {
             lastKnownConnected = false
@@ -379,6 +383,16 @@ object AdbTransport {
 
     private suspend fun autoConnectLocked(context: Context, timeoutMs: Long, classicPorts: List<Int>?): Result<Unit> =
         withContext(Dispatchers.IO) {
+            // Root mode has no adb session to find: su is the connection.
+            // A root mode switched on but without su falls through to adb.
+            if (RootMode.enabled(context)) {
+                RootMode.refresh(context)
+                if (RootMode.active()) {
+                    lastConnect = ConnectOutcome.CONNECTED
+                    lastKnownConnected = true
+                    return@withContext Result.success(Unit)
+                }
+            }
             lastConnect = ConnectOutcome.NONE
             val app = context.applicationContext
             var found: AdbdFinder.Found? = null
@@ -860,6 +874,11 @@ object AdbTransport {
      */
     suspend fun exec(command: String, timeoutMs: Long = 15_000): Result<String> =
         withContext(Dispatchers.IO) {
+            // Root mode: the same command through su, no adb session involved.
+            if (RootMode.enabled()) {
+                RootMode.refresh()
+                if (RootMode.active()) return@withContext RootMode.exec(command, timeoutMs)
+            }
             // A session shown and up, not merely "a manager object exists".
             // An open on a connection that has ended throws too (libadb:
             // "connect() must be called first"), but this says what it is,
@@ -1065,7 +1084,7 @@ object AdbTransport {
         manager = null
         shown = null
         made = null
-        lastKnownConnected = false
+        lastKnownConnected = RootMode.active()
         Unit
     }
 }

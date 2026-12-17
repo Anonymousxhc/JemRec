@@ -167,9 +167,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.decide.outputs.sha }}
         run: |
+          # A query that fails stops the run with what gh said: empty, it
+          # matched neither case below and was slept out as if build.yml were
+          # still going, to fail an hour later saying it had not finished.
+          said=$(mktemp)
+          trap 'rm -f "$said"' EXIT
           for i in $(seq 1 120); do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$SHA&event=push" \
-              --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)
+            if ! run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$SHA&event=push" \
+                --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' 2>"$said"); then
+              echo "::error::Could not tell how build.yml is doing on $SHA - gh said: $(head -c 300 "$said"). Run this again."
+              exit 1
+            fi
             case "$run" in
               "completed success") echo "build.yml passed on $SHA."; exit 0 ;;
               completed*) echo "::error::build.yml on $SHA ended $run: not released."; exit 1 ;;
@@ -276,7 +284,15 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           if [ ! -f "$APK" ]; then
             echo "::error::$APK is missing. AGP writes app-release-unsigned.apk when no signing config is attached, so the keystore did not reach the build."
-            ls -la app/build/outputs/apk/release/ || true
+            # What AGP did write, if it got as far as making the directory:
+            # one it never made is said so here, rather than ls failing the
+            # step with its own 2 before exit 1 below.
+            dir=$(dirname "$APK")
+            if [ -d "$dir" ]; then
+              ls -la "$dir"
+            else
+              echo "$dir was not created"
+            fi
             exit 1
           fi
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)

@@ -2,6 +2,7 @@ package com.jemcik.jemrec.ui
 
 import android.app.Application
 import com.jemcik.jemrec.adb.AdbTransport
+import com.jemcik.jemrec.root.RootMode
 import com.jemcik.jemrec.calls.AfterCall
 import com.jemcik.jemrec.calls.CallHistory
 import com.jemcik.jemrec.calls.CallLogLookup
@@ -95,6 +96,8 @@ internal fun asSaved(app: Application, state: UiState): UiState = state.copy(
     bothEars = BothEarsSetting.of(app),
     offMode = DebugSwitchesOff.mode(app),
     startWithoutWifi = StartWithoutWifi.enabled(app),
+    rootMode = RootMode.enabled(app),
+    rootActive = RootMode.active(),
     autoDeleteAfterDays = Retention.maxAgeDays(app),
     autoDeleteShorterThan = Retention.minSeconds(app),
     ruleContacts = CallRules.contacts(app),
@@ -306,7 +309,7 @@ internal class Reading(
                 trashed = lists.trashed,
                 calls = lists.calls ?: now.calls,
                 callerColours = lists.colours,
-                connected = AdbTransport.lastKnownConnected,
+                connected = RootMode.active() || AdbTransport.lastKnownConnected,
                 listUnread = false,
                 callsUnread = now.callsUnread && !lists.callsRead,
             ).let { next ->

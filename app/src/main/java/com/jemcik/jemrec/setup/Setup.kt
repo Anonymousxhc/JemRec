@@ -22,6 +22,7 @@ import com.jemcik.jemrec.recorder.RecorderLifecycle
 import com.jemcik.jemrec.recorder.RecorderSwitch
 import com.jemcik.jemrec.recordings.RecordingStore
 import com.jemcik.jemrec.rethrowingCancellation
+import com.jemcik.jemrec.root.RootMode
 import com.jemcik.jemrec.system.AutoStart
 import com.jemcik.jemrec.system.DeviceSkin
 import com.jemcik.jemrec.system.GlobalSettings
@@ -479,8 +480,10 @@ object Setup {
 
     private class LiveProbe(private val context: Context) : Probe {
         override fun missingPermissions() = missingRuntimePermissions(context).isNotEmpty()
-        override fun debuggingChoiceMade() = DebugNotificationCleaner.asked(context)
-        override fun keepPairedChoiceNeeded() = KeepPaired.needsChoice(context)
+        // Root mode never turns debugging on, so neither debugging question
+        // is asked: su is the connection, not Wireless debugging.
+        override fun debuggingChoiceMade() = RootMode.active() || DebugNotificationCleaner.asked(context)
+        override fun keepPairedChoiceNeeded() = !RootMode.active() && KeepPaired.needsChoice(context)
         // The preference first: once answered, no walk of the vendor screens
         // (a package-manager call each) at every return to the app.
         override fun needsBackgroundChoice() =
@@ -493,9 +496,9 @@ object Setup {
         override suspend fun retireDaemon() {
             CaptureDaemon.quit(context)
         }
-        override fun adbConnected() = AdbTransport.isConnected
+        override fun adbConnected() = RootMode.active() || AdbTransport.isConnected
         override suspend fun connect() {
-            AdbTransport.autoConnect(context, timeoutMs = 4_000)
+            if (!RootMode.active()) AdbTransport.autoConnect(context, timeoutMs = 4_000)
         }
         override fun wirelessDebuggingOn() = Setup.wirelessDebuggingOn(context)
         override fun developerOptionsOn() = Setup.developerOptionsOn(context)
@@ -512,7 +515,10 @@ object Setup {
     /** Off the main thread: the probes read settings, ping the recorder,
      *  and ask the ADB library, whose lock a connect can hold for seconds. */
     suspend fun currentStep(context: Context): SetupStep =
-        withContext(Dispatchers.IO) { decide(LiveProbe(context)) }
+        withContext(Dispatchers.IO) {
+            RootMode.refresh(context)
+            decide(LiveProbe(context))
+        }
 
     internal suspend fun decide(world: Probe): SetupStep {
         // Asked first. The rest of setup is pointless without these, and

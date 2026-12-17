@@ -7,6 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.jemcik.jemrec.recorder.BackgroundKill
+import com.jemcik.jemrec.root.RootMode
 import com.jemcik.jemrec.system.WorkAfterUnlock
 
 /**
@@ -84,6 +85,10 @@ class JemRecApp : Application(), Configuration.Provider {
         // started this process.
         val app = this
         Thread({
+            // Root mode reads its pref and asks su here, once, off the main
+            // thread: the connection checks only read the answer (RootMode).
+            runCatching { RootMode.init(app) }
+                .onFailure { Log.w("JemRec", "root: check failed at start", it) }
             runCatching { BackgroundKill.checkOwnRecords(app, "at process start") }
                 .onFailure { Log.w("JemRec", "backgroundkill: start check failed", it) }
             // The channels NotificationHealth checks there from the start,

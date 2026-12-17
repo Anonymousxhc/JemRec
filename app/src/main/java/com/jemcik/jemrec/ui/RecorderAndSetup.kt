@@ -14,6 +14,7 @@ import com.jemcik.jemrec.recorder.RecorderLifecycle
 import com.jemcik.jemrec.recorder.RecorderSwitch
 import com.jemcik.jemrec.recorder.StartWithoutWifi
 import com.jemcik.jemrec.recorder.Trigger
+import com.jemcik.jemrec.root.RootMode
 import com.jemcik.jemrec.setup.PairingNotification
 import com.jemcik.jemrec.setup.Setup
 import com.jemcik.jemrec.setup.SetupStep
@@ -694,6 +695,37 @@ internal class RecorderAndSetup(
         KeepPaired.choose(app, keep)
         // From the setup step, move on to the next one.
         if (state.value.step != SetupStep.READY) recheckSetup() else reading.now()
+    }
+
+    /**
+     * Settings, Use root (RootMode): the recorder over su instead of
+     * Wireless debugging. su is asked right away, so the switch says whether
+     * it answered; with root granted and setup done, a start is tried at once,
+     * as Start recorder would.
+     */
+    fun setRootMode(on: Boolean) = actions.run(Action.ROOT_MODE) {
+        RootMode.setEnabled(app, on)
+        val granted = if (on) {
+            withContext(Dispatchers.IO) {
+                RootMode.refresh(app, force = true)
+                RootMode.active()
+            }
+        } else {
+            false
+        }
+        state.update { it.copy(rootMode = on, rootActive = granted) }
+        if (on && !granted) {
+            log.say("root: su did not answer - check root access for JemRec")
+            return@run
+        }
+        if (state.value.step != SetupStep.READY) {
+            recheckSetup()
+        } else {
+            if (on && !CaptureDaemon.revive(app, request = CaptureDaemon.Request.USER)) {
+                log.say("could not start the recorder as root")
+            }
+            reading.now()
+        }
     }
 
     /**

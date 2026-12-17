@@ -245,6 +245,10 @@ data class UiState(
      *  (StartWithoutWifi.ownPort): the one "would not open" names. */
     val portNumber: Int? = null,
     val ownPort: Int? = null,
+    /** Settings, Use root (RootMode): the switch, and whether su last
+     *  answered uid=0. */
+    val rootMode: Boolean = false,
+    val rootActive: Boolean = false,
     /** The question before turning off with all debugging, away from Wi-Fi,
      *  is on screen (TurnOffAwayFromWifiDialog). */
     val askingToTurnOff: Boolean = false,

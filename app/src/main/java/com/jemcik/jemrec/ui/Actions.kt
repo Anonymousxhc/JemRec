@@ -100,6 +100,9 @@ internal enum class Action(val label: String, val whenBusy: WhenBusy, val outliv
      *  switch, which is not greyed, as the one above. */
     KEEP_PAIRED("keep paired", WhenBusy.QUEUED, outlivesTheScreen = true),
 
+    /** Settings, Use root (RootMode): one preference written, then su asked. */
+    ROOT_MODE("root mode", WhenBusy.QUEUED, outlivesTheScreen = true),
+
     /** Set to No data transfer, the USB default card's button and its
      *  notification's (UsbDefault.setNone): the card's button is never
      *  greyed, so a tap during an opening's check waits its turn. */

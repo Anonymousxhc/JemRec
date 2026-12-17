@@ -32,6 +32,7 @@ import com.jemcik.jemrec.recordings.RecordingQuality
 import com.jemcik.jemrec.recordings.Trash
 import com.jemcik.jemrec.system.AutoStart
 import com.jemcik.jemrec.ui.theme.LightDark
+import com.jemcik.jemrec.ui.theme.LiquidGlass
 import com.jemcik.jemrec.ui.theme.Look
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -540,6 +541,8 @@ class MainViewModel @JvmOverloads constructor(
 
     fun setLightDark(lightDark: LightDark) = settings.setLightDark(lightDark)
 
+    fun setLiquidGlass(on: Boolean) = LiquidGlass.set(getApplication(), on)
+
     fun setAutoDelete(afterDays: Int? = null, shorterThan: Int? = null) = settings.setAutoDelete(afterDays, shorterThan)
 
     fun setRuleContacts(contacts: CallRules.Contacts) = settings.setRuleContacts(contacts)
@@ -624,6 +627,7 @@ class MainViewModel @JvmOverloads constructor(
 
     fun setHideDebugNotification(hide: Boolean) = recorder.setHideDebugNotification(hide)
     fun setKeepPaired(keep: Boolean) = recorder.setKeepPaired(keep)
+    fun setRootMode(on: Boolean) = recorder.setRootMode(on)
 
     /** The screen is gone for good; a recording playing goes on playing,
      *  under the system's controls, until they stop it. */

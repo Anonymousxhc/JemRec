@@ -8,6 +8,7 @@ import com.jemcik.jemrec.calls.CallButton
 import com.jemcik.jemrec.capture.CallMonitorService
 import com.jemcik.jemrec.capture.RecorderKeepAlive
 import com.jemcik.jemrec.capture.UsbDebuggingWatch
+import com.jemcik.jemrec.root.RootMode
 import com.jemcik.jemrec.setup.Setup
 import com.jemcik.jemrec.system.GlobalSettings
 import kotlinx.coroutines.Dispatchers
@@ -239,7 +240,9 @@ object RecorderLifecycle {
 
     /** What [Trigger]s are admitted by, read now (Gates). */
     internal fun gates(context: Context): Gates {
-        val off = DebugSwitchesOff.switchedOff(context)
+        // Root needs no debugging, so what was switched off with JemRec
+        // (DebugSwitchesOff) does not stand a revive down here.
+        val off = if (RootMode.active()) emptySet() else DebugSwitchesOff.switchedOff(context)
         return Gates(
             setUp = isSetUp(context),
             switchOn = RecorderSwitch.isOn(context),
@@ -277,7 +280,9 @@ object RecorderLifecycle {
      *  switched off then, all debugging would take the recorder, and the On
      *  would need Wi-Fi, or Start without Wi-Fi's port, to start it again. */
     internal suspend fun switchOff(context: Context) = lifecycle.withLock {
-        if (admit(Trigger.TURN_OFF, gates(context)) is Admit.Go) DebugSwitchesOff.switchOff(context)
+        if (!RootMode.active() && admit(Trigger.TURN_OFF, gates(context)) is Admit.Go) {
+            DebugSwitchesOff.switchOff(context)
+        }
     }
 
     /** On: what the last Off switched off, put back
