@@ -12,13 +12,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.TextUnit
@@ -458,8 +455,9 @@ private fun Typography.inFamilies(names: FontFamily, rest: FontFamily, spacing: 
     )
 }
 
+@android.annotation.SuppressLint("ModifierParameter", "ComposeParameterOrder") // choice first: every caller passes it positionally
 @Composable
-fun JemRecTheme(choice: LookChoice = LookChoice(), content: @Composable () -> Unit) {
+fun JemRecTheme(choice: LookChoice = LookChoice(), modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     // Worked out here as well as told to Android (Looks): with the phone's
     // mode isSystemInDarkTheme() is right, and with the user's own it is right
     // too once Android has applied it - this is what makes it right before.
@@ -468,12 +466,11 @@ fun JemRecTheme(choice: LookChoice = LookChoice(), content: @Composable () -> Un
         LightDark.LIGHT -> false
         LightDark.DARK -> true
     }
-    val context = LocalContext.current
-    val glass by remember(context) { LiquidGlass.changes(context) }.collectAsState()
-    CompositionLocalProvider(LocalDark provides dark, LocalLook provides choice.look, LocalLookChoice provides choice, LocalLiquidGlass provides glass) {
+    val glass = rememberLiquidGlass()
+    CompositionLocalProvider(LocalDark provides dark, LocalLook provides choice.look, LocalLookChoice provides choice) {
         MaterialTheme(colorScheme = schemeFor(choice.look, dark), typography = typographyFor(choice.look)) {
-            if (glass) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            if (glass && LiquidGlass.SUPPORTED) {
+                Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     LiquidBackdrop(Modifier.matchParentSize())
                     content()
                 }

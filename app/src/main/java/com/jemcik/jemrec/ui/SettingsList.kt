@@ -68,7 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.jemcik.jemrec.ui.theme.GlassPanel
-import com.jemcik.jemrec.ui.theme.LocalLiquidGlass
+import com.jemcik.jemrec.ui.theme.LiquidGlass
+import com.jemcik.jemrec.ui.theme.rememberLiquidGlass
 import com.jemcik.jemrec.ui.theme.LocalLook
 import com.jemcik.jemrec.ui.theme.Look
 import com.jemcik.jemrec.ui.theme.LookFonts
@@ -140,7 +141,7 @@ internal fun SettingsGroup(title: String? = null, note: String? = null, build: S
 
 @Composable
 private fun GroupGround(rows: @Composable () -> Unit) {
-    if (LocalLiquidGlass.current) {
+    if (rememberLiquidGlass() && LiquidGlass.SUPPORTED) {
         val shape = RoundedCornerShape(20.dp)
         GlassPanel(Modifier.fillMaxWidth().clip(shape), radius = 20.dp) { rows() }
         return

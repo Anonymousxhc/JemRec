@@ -64,7 +64,8 @@ import com.jemcik.jemrec.calls.CallLogLookup
 import com.jemcik.jemrec.capture.CaptureDaemon
 import com.jemcik.jemrec.recordings.RecordingLibrary
 import com.jemcik.jemrec.setup.SetupStep
-import com.jemcik.jemrec.ui.theme.LocalLiquidGlass
+import com.jemcik.jemrec.ui.theme.LiquidGlass
+import com.jemcik.jemrec.ui.theme.rememberLiquidGlass
 import com.jemcik.jemrec.ui.theme.LocalLook
 import com.jemcik.jemrec.ui.theme.Look
 import kotlinx.coroutines.delay
@@ -279,7 +280,7 @@ internal fun AppScaffold(state: UiState, vm: MainViewModel) {
             // Under the cover at the ear, nothing for TalkBack either: a cheek
             // exploring the screen would read out and reach the rows.
             modifier = if (state.earCovered) Modifier.clearAndSetSemantics { } else Modifier,
-            containerColor = if (LocalLiquidGlass.current) Color.Transparent else MaterialTheme.colorScheme.background,
+            containerColor = if (rememberLiquidGlass() && LiquidGlass.SUPPORTED) Color.Transparent else MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbars) },
             topBar = {
                 // No bar during setup. There is nothing to configure yet and no

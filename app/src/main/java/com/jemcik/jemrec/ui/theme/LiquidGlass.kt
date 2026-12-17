@@ -2,13 +2,15 @@ package com.jemcik.jemrec.ui.theme
 
 import android.content.Context
 import android.graphics.RuntimeShader
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,10 +24,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import com.jemcik.jemrec.Prefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,12 +44,14 @@ import kotlinx.coroutines.flow.asStateFlow
  * so the curves show the field behind the panel moving as the panel moves,
  * with a chromatic split along the bend, a frost, a top-left sheen and a rim.
  *
- * minSdk is 31, where RuntimeShader is always there; the glass is never the
- * only way to read the screen (the panel still carries its content), so if
- * the shader ever fails to draw, the rows stay legible.
+ * AGSL's RuntimeShader is Android 13 (API 33); [SUPPORTED] keeps the look off
+ * on 12 and under, where the plain grounds draw as usual.
  */
 object LiquidGlass {
     private const val KEY = "liquid_glass"
+
+    /** The look draws only where RuntimeShader exists (Android 13 and up). */
+    val SUPPORTED get() = android.os.Build.VERSION.SDK_INT >= 33
 
     @Volatile private var flow: MutableStateFlow<Boolean>? = null
 
@@ -61,14 +67,17 @@ object LiquidGlass {
     fun changes(context: Context): StateFlow<Boolean> = state(context).asStateFlow()
 
     fun set(context: Context, on: Boolean) {
-        runCatching { Prefs.of(context).edit().putBoolean(KEY, on).apply() }
+        runCatching { Prefs.of(context).edit { putBoolean(KEY, on) } }
         state(context).value = on
     }
 }
 
-/** Whether glass is on, as JemRecTheme last read it; screens use it to draw
- *  their ground transparent and their cards as [GlassPanel]s. */
-val LocalLiquidGlass = compositionLocalOf { false }
+/** Whether glass is on, as the screens read it; recomposes when it changes. */
+@Composable
+fun rememberLiquidGlass(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { LiquidGlass.changes(context) }.collectAsState().value
+}
 
 /** The colour field, shared by the backdrop and every glass panel. */
 private const val FIELD_AGSL = """
@@ -210,11 +219,13 @@ private fun rememberFieldTime(): MutableFloatState {
     return time
 }
 
+@RequiresApi(33)
 private fun RuntimeShader.colour(name: String, color: Color) {
     setFloatUniform(name, floatArrayOf(color.red, color.green, color.blue))
 }
 
 /** The drifting colour field behind everything, filling its box. */
+@RequiresApi(33)
 @Composable
 fun LiquidBackdrop(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
@@ -240,6 +251,7 @@ fun LiquidBackdrop(modifier: Modifier = Modifier) {
  * A rounded panel of refracting glass. Draws the bent field behind [content];
  * the content is drawn as usual on top, so text and controls stay readable.
  */
+@RequiresApi(33)
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,

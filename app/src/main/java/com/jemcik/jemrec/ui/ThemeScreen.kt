@@ -12,8 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jemcik.jemrec.ui.theme.LightDark
-import com.jemcik.jemrec.ui.theme.LocalLiquidGlass
 import com.jemcik.jemrec.ui.theme.LocalLookChoice
+import com.jemcik.jemrec.ui.theme.rememberLiquidGlass
 import com.jemcik.jemrec.ui.theme.Look
 
 internal fun lookName(look: Look): String = when (look) {
@@ -106,7 +106,7 @@ internal fun ThemeScreen(vm: MainViewModel) {
                 SwitchRow(
                     title = "Liquid glass",
                     summary = "Refracting glass panels over a slow colour field",
-                    checked = LocalLiquidGlass.current,
+                    checked = rememberLiquidGlass(),
                     onCheckedChange = vm::setLiquidGlass,
                     icon = SettingsIcons.Palette,
                 )

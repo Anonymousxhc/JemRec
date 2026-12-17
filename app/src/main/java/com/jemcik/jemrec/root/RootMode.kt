@@ -1,6 +1,7 @@
 package com.jemcik.jemrec.root
 
 import android.content.Context
+import androidx.core.content.edit
 import com.jemcik.jemrec.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,7 +19,9 @@ import java.util.concurrent.TimeUnit
  * a flag is all the connection checks pay for, and a `su` prompt the user has
  * not answered yet cannot stall them.
  */
-internal object RootMode {
+internal
+@android.annotation.SuppressLint("StaticFieldLeak") // holds only applicationContext
+object RootMode {
     const val KEY = "root_recorder"
     private const val PROBE_EVERY_MS = 3_000L
 
@@ -32,7 +35,7 @@ internal object RootMode {
     fun enabled(): Boolean = app?.let(::enabled) ?: false
 
     fun setEnabled(context: Context, on: Boolean) {
-        runCatching { Prefs.of(context).edit().putBoolean(KEY, on).apply() }
+        runCatching { Prefs.of(context).edit { putBoolean(KEY, on) } }
         app = context.applicationContext
         if (!on) active = false
     }
